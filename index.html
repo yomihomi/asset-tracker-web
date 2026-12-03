@@ -769,6 +769,11 @@ const ym=s=>{const [y,m]=s.split('-').map(Number);return y*12+(m-1)};
 
 /* ---------- 계산 ---------- */
 function total(r){return Object.values(r.bal||{}).reduce((a,v)=>a+n(v),0)}
+// orig 오차 정리: 오류가 생긴 달(orig)부터 정정 전 달까지 저장된 잔액을 정정액만큼 바로잡아 봄(만원). id 없으면 모든 계좌 합
+const origAdj=(id,m)=> Object.entries(PF||{}).filter(([k])=>!id||k===id).flatMap(([,p])=>p.deposits||[])
+  .filter(d=>d.orig&&m>=String(d.orig).slice(0,7)&&m<String(d.date).slice(0,7)).reduce((a,d)=>a+n(d.amount)/1e4,0);
+const totalAdj=r=> total(r)+origAdj('',r.month);  // 실적·월별 손익용: 엑셀 월 기록 오류를 바로잡은 잔액
+
 // 자동 월 기록: 투자 계좌는 그달 마지막 일별 평가액, 예금 등(추이 제외 계좌)은 지금 잔액에서 이후 입출금을 되돌림. 이번 달은 지금 평가액
 function autoRecord(m){
   if(!STATE) return null;
@@ -808,9 +813,9 @@ function derive(){
   // 실적 수익률 (시간가중)
   let g=1, span=0, addSum=0, gainSum=0; const rows=[];
   recs.forEach((r,i)=>{
-    const V1=total(r);
+    const V1=totalAdj(r);
     if(i===0){rows.push({r,V1,C:null,gain:null,ret:null});return}
-    const V0=total(recs[i-1]), C=addOf(r), gain=V1-V0-C, ret=gain/(V0+C/2||1);
+    const V0=totalAdj(recs[i-1]), C=addOf(r), gain=V1-V0-C, ret=gain/(V0+C/2||1);
     const mGap=Math.max(1,ym(r.month)-ym(recs[i-1].month));
     g*=1+ret; span+=mGap; addSum+=C; gainSum+=gain; rows.push({r,V1,C,gain,ret});
   });
@@ -892,9 +897,6 @@ function projSVG(d,lines,targetAge){
 // 월별 손익 폭포 그래프 (올해 1~12월 + 소계). g: [{m:'01', v:만원 또는 null}]
 // 월별 손익: 전체는 월 기록의 투자손익, 계좌별은 계좌 잔액 변화 − 그 계좌 입금(1~9월은 '년'과 같은 배분 추정, 이후는 앱 입금 기록)
 let WF_D=null;
-// orig 오차 정리: 오류가 생긴 달(orig)부터 정정 전 달까지 저장된 잔액을 정정액만큼 바로잡아 봄(만원). id 없으면 모든 계좌 합
-const origAdj=(id,m)=> Object.entries(PF||{}).filter(([k])=>!id||k===id).flatMap(([,p])=>p.deposits||[])
-  .filter(d=>d.orig&&m>=String(d.orig).slice(0,7)&&m<String(d.date).slice(0,7)).reduce((a,d)=>a+n(d.amount)/1e4,0);
 function acctMonthGains(id,y){
   const recs=mergedRecs().filter(r=>r.month<=todayStr().slice(0,7)), Y=yearFlows(Object.entries(PF||{})); if(!Y) return null;
   const fl={}; for(const e of Y.E[id]||[]){ const m=new Date(e.t+9*3600e3).toISOString().slice(0,7); fl[m]=(fl[m]||0)+e.a/1e4 }  // 만원
@@ -906,8 +908,7 @@ function renderWF(){
   const d=WF_D; if(!d) return; const y=todayStr().slice(0,4), sel=$('wfAcct'), id=sel.value;
   const opts=Object.entries(PF||{}).sort((a,b)=>n(a[1].order)-n(b[1].order)).map(([k,p])=>`<option value="${esc(k)}" ${k===id?'selected':''}>${esc(p.name||k)}</option>`).join('');
   sel.innerHTML=`<option value="">전체 계좌</option>${opts}`;
-  const byM= id? (acctMonthGains(id,y)||{}) : Object.fromEntries(d.rows.map((x,i)=>[x,d.rows[i-1]]).filter(([x])=>x.r.month.startsWith(y)&&x.gain!=null)
-      .map(([x,pv])=>[x.r.month.slice(5),x.gain+origAdj('',x.r.month)-(pv?origAdj('',pv.r.month):0)]));  // 계좌별과 같게 orig 보정
+  const byM= id? (acctMonthGains(id,y)||{}) : Object.fromEntries(d.rows.filter(x=>x.r.month.startsWith(y)&&x.gain!=null).map(x=>[x.r.month.slice(5),x.gain]));
   const g=Array.from({length:12},(_,i)=>{ const m=String(i+1).padStart(2,'0'); return {m, v: byM[m]??null} });
   $('wfTitle').textContent=`${y}년 월별 손익${id?` · ${PF[id]?.name||id}`:''}`;
   $('wfChart').innerHTML= Object.keys(byM).length? wfSVG(g,y) : '<p class="note">올해 월 기록이 없습니다.</p>' }
