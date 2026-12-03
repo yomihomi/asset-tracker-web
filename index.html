@@ -2090,14 +2090,28 @@ function renderFg(){
   if(!g||g.cur==null){ $('sigFg').innerHTML=`<div><span class="nm">공포·탐욕 지수<span class="note">다음 자동 조회(평일 20:10) 후 표시됩니다.</span></span><span class="v">–</span></div>`; $('sigFgBar').innerHTML=''; return }
   const lv= g.cur<25||g.cur>75? 'bad' : g.cur<45||g.cur>55? 'warn' : '', ago=(nm,v)=> v==null? '' : ` · ${nm} ${Math.round(v)}(${fgName(v)})`;
   $('sigFg').innerHTML=`<div><span class="nm">${fgName(g.cur)}<span class="note">${md(g.date)} 기준${g.stale?' · 조회 실패, 직전 값':''}${ago('전일',g.d1)}${ago('1주 전',g.w1)}${ago('1달 전',g.m1)}${ago('1년 전',g.y1)}${g.lo!=null?` · 1년 ${Math.round(g.lo)}~${Math.round(g.hi)}`:''} · 미국 주식 심리 7개 지표 합성, 기록용</span></span><span class="v ${lv}">${Math.round(g.cur)}</span></div>`;
-  // 0~100 막대: 구간 색 + 지금 위치 표시, 아래에 최근 60일 흐름
-  const W=320,H=44, x=v=>8+v/100*(W-16), seg=[[0,25,'var(--bad)'],[25,45,'var(--warn)'],[45,55,'var(--grid)'],[55,75,'var(--warn)'],[75,100,'var(--bad)']];
-  const h=(g.hist||[]).filter(r=>r[1]!=null), sp= h.length>1? h.map((r,i)=>`${(8+i/(h.length-1)*(W-16)).toFixed(1)},${(40-r[1]/100*14).toFixed(1)}`).join(' ') : '';
-  $('sigFgBar').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:420px;display:block" xmlns="http://www.w3.org/2000/svg" font-size="9" font-family="IBM Plex Mono, monospace">
+  // 0~100 막대: 구간 색 + 지금 위치 표시
+  const W=320, x=v=>8+v/100*(W-16), seg=[[0,25,'var(--bad)'],[25,45,'var(--warn)'],[45,55,'var(--grid)'],[55,75,'var(--warn)'],[75,100,'var(--bad)']];
+  const bar=`<svg viewBox="0 0 ${W} 26" width="100%" style="max-width:420px;display:block" xmlns="http://www.w3.org/2000/svg" font-size="9" font-family="IBM Plex Mono, monospace">
     ${seg.map(([a,b,c])=>`<rect x="${x(a)}" y="6" width="${x(b)-x(a)}" height="6" fill="${c}" opacity=".55"/>`).join('')}
     <circle cx="${x(g.cur)}" cy="9" r="5" fill="var(--ink)" stroke="var(--surface)" stroke-width="2"/>
-    <text x="8" y="22" fill="var(--muted)">0 공포</text><text x="${W-8}" y="22" text-anchor="end" fill="var(--muted)">탐욕 100</text>
-    ${sp?`<polyline points="${sp}" fill="none" stroke="var(--accent)" stroke-width="1.5"/><text x="${W/2}" y="${H-1}" text-anchor="middle" fill="var(--muted)">최근 ${h.length}일</text>`:''}</svg>`;
+    <text x="8" y="23" fill="var(--muted)">0 공포</text><text x="${W-8}" y="23" text-anchor="end" fill="var(--muted)">탐욕 100</text></svg>`;
+  // 최근 흐름: y축 0~100 (구간 경계 25·45·55·75 눈금), x축 시작·중간·끝 날짜
+  const h=(g.hist||[]).filter(r=>r[1]!=null);
+  let line='';
+  if(h.length>1){
+    const L=26,R=8,T=8,B=20,H=150, X=i=>L+i/(h.length-1)*(W-L-R), Y=v=>T+(1-v/100)*(H-T-B);
+    const band=[[0,25,'var(--bad)'],[75,100,'var(--bad)'],[25,45,'var(--warn)'],[55,75,'var(--warn)']];
+    const pts=h.map((r,i)=>`${X(i).toFixed(1)},${Y(r[1]).toFixed(1)}`).join(' '), last=h.at(-1), mid=Math.floor((h.length-1)/2);
+    line=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:420px;display:block;margin-top:6px" xmlns="http://www.w3.org/2000/svg" font-size="9" font-family="IBM Plex Mono, monospace" role="img" aria-label="공포·탐욕 지수 최근 ${h.length}일">
+      ${band.map(([a,b,c])=>`<rect x="${L}" y="${Y(b)}" width="${W-L-R}" height="${Y(a)-Y(b)}" fill="${c}" opacity=".10"/>`).join('')}
+      ${[0,25,50,75,100].map(v=>`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)" stroke-width="${v===50?1:.6}" ${v===50?'stroke-dasharray="3 3"':''}/><text x="${L-4}" y="${Y(v)+3}" text-anchor="end" fill="var(--muted)">${v}</text>`).join('')}
+      <polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linejoin="round"/>
+      <circle cx="${X(h.length-1)}" cy="${Y(last[1])}" r="3" fill="var(--accent)"/>
+      ${[[0,'start'],[mid,'middle'],[h.length-1,'end']].map(([i,an])=>`<text x="${X(i)}" y="${H-6}" text-anchor="${an}" fill="var(--muted)">${md(h[i][0])}</text>`).join('')}
+    </svg><p class="note">최근 ${h.length}거래일 흐름 · 색 띠는 공포(아래)·탐욕(위) 구간</p>`;
+  }
+  $('sigFgBar').innerHTML=bar+line;
 }
 function fxEval(){
   const F=PRICES?.signals?.fx||{}, sg=v=>`${v>=0?'+':''}${v.toFixed(2)}%`;
