@@ -370,6 +370,9 @@ input:disabled{opacity:.75}
       <h2 style="margin-top:4px">공포 · 탐욕 지수 (CNN)</h2>
       <div class="sig" id="sigFg"></div>
       <div id="sigFgBar"></div>
+      <h2 style="margin-top:4px">금은비 (금 ÷ 은)</h2>
+      <div class="sig" id="sigGsr"></div>
+      <div id="sigGsrChart"></div>
       <details class="more"><summary>신용매수 · 빅테크 투자 입력</summary>
         <div class="lg-ed" style="padding-top:8px">
           <label>신용매수 기준 월<input type="month" id="sg-m"></label>
@@ -2113,6 +2116,26 @@ function renderFg(){
   }
   $('sigFgBar').innerHTML=bar+line;
 }
+// 금은비: 금 1온스로 은 몇 온스를 살 수 있는지. 높을수록 은이 상대적으로 쌈(방어 국면). 장기 평균 약 60~70. 기록용 — 매매·알림·국면에 쓰지 않음
+function renderGsr(){
+  const g=PRICES?.signals?.gsr;
+  if(!g||g.cur==null){ $('sigGsr').innerHTML=`<div><span class="nm">금은비<span class="note">다음 자동 조회(평일 20:10) 후 표시됩니다.</span></span><span class="v">–</span></div>`; $('sigGsrChart').innerHTML=''; return }
+  const lv= g.cur>=80? 'warn' : '', sgn=v=> v>0?`+${v}`:`${v}`;
+  $('sigGsr').innerHTML=`<div><span class="nm">${g.cur>=80?'은이 상대적으로 쌈 (방어 국면)': g.cur<=50?'은이 상대적으로 비쌈 (위험 선호)':'보통 범위'}<span class="note">${md(g.date)} 기준${g.stale?' · 조회 실패, 직전 값':''} · 금 $${Math.round(g.gold).toLocaleString()} · 은 $${n(g.silver).toFixed(2)} · 20일 ${sgn(g.chg20)} · 1년 ${Math.round(g.lo)}~${Math.round(g.hi)}(평균 ${Math.round(g.avg)}) · 장기 평균 약 60~70 · COMEX 선물, 기록용</span></span><span class="v ${lv}">${n(g.cur).toFixed(1)}</span></div>`;
+  const h=(g.hist||[]).filter(r=>r[1]!=null);
+  if(h.length<2){ $('sigGsrChart').innerHTML=''; return }
+  // y축: 데이터 범위를 10 단위로 넓혀 고정 눈금, 장기 평균대(60~70) 색 띠
+  const W=320,H=150,L=26,R=8,T=8,B=20, vs=h.map(r=>r[1]), lo=Math.floor(Math.min(...vs,60)/10)*10, hi=Math.ceil(Math.max(...vs,70)/10)*10;
+  const X=i=>L+i/(h.length-1)*(W-L-R), Y=v=>T+(1-(v-lo)/(hi-lo))*(H-T-B), ticks=[]; for(let v=lo;v<=hi;v+=10) ticks.push(v);
+  const pts=h.map((r,i)=>`${X(i).toFixed(1)},${Y(r[1]).toFixed(1)}`).join(' '), mid=Math.floor((h.length-1)/2);
+  $('sigGsrChart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:420px;display:block;margin-top:6px" xmlns="http://www.w3.org/2000/svg" font-size="9" font-family="IBM Plex Mono, monospace" role="img" aria-label="금은비 최근 ${h.length}일">
+    <rect x="${L}" y="${Y(70)}" width="${W-L-R}" height="${Y(60)-Y(70)}" fill="var(--grid)" opacity=".35"/>
+    ${ticks.map(v=>`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)" stroke-width=".6"/><text x="${L-4}" y="${Y(v)+3}" text-anchor="end" fill="var(--muted)">${v}</text>`).join('')}
+    <polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linejoin="round"/>
+    <circle cx="${X(h.length-1)}" cy="${Y(h.at(-1)[1])}" r="3" fill="var(--accent)"/>
+    ${[[0,'start'],[mid,'middle'],[h.length-1,'end']].map(([i,an])=>`<text x="${X(i)}" y="${H-6}" text-anchor="${an}" fill="var(--muted)">${md(h[i][0])}</text>`).join('')}
+  </svg><p class="note">최근 ${h.length}거래일 · 회색 띠는 장기 평균 범위(60~70)</p>`;
+}
 function fxEval(){
   const F=PRICES?.signals?.fx||{}, sg=v=>`${v>=0?'+':''}${v.toFixed(2)}%`;
   // 달러 대비 강도(%): 유로/달러는 오르면 유로 강세, 달러/엔·달러/원은 오르면 그 통화 약세
@@ -2182,7 +2205,7 @@ function renderSig(){
   $('sigMacro').innerHTML=M.map(x=>`<div><span class="nm">${x.nm}<span class="note">${x.sub}</span></span><span class="v ${x.lv}">${x.v}</span></div>`).join('');
   const FX=fxEval(); $('sigFx').innerHTML=FX.rows.map(x=>`<div><span class="nm">${x.nm}<span class="note">${x.sub}</span></span><span class="v ${x.lv}">${x.v}</span></div>`).join('');
   $('sigFxStage').textContent=FX.text? `단계(기록용): ${FX.text}` : '';
-  renderFg();
+  renderFg(); renderGsr();
   const L=sigEval(), bad=L.filter(x=>x.lv==='bad').length, warn=L.filter(x=>x.lv==='warn').length;
   $('sigList').innerHTML=L.map(x=>`<div><span class="nm">${x.nm}<span class="note">${x.sub}</span></span><span class="v ${x.lv}">${x.v}</span></div>`).join('');
   const chip=$('sigChip');
