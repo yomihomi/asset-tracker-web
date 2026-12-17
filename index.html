@@ -216,6 +216,7 @@ input:disabled{opacity:.75}
 .cls .cd div{display:flex;justify-content:space-between;gap:8px} .cls .cd .num{font-family:var(--font-num)}
 .cls .cd .sub{color:var(--muted);font-size:12.5px;margin-top:4px}
 @media (prefers-reduced-motion: no-preference){.bar > i{transition:width .4s ease}}
+#asNow .unit{font-size:.6em;font-weight:500;margin-left:2px;opacity:.75}
 </style>
 </head>
 <body>
@@ -2274,7 +2275,7 @@ function renderAsset(){
   const recs=(DAILY?.records||[]), last=recs.at(-1);
   const live={}; ports.forEach(([id,p])=>live[id]=acctValue(p));
   const tracked=ports.filter(([,p])=>p.track!==false), now=tracked.reduce((a,[id])=>a+live[id],0);
-  $('asNow').textContent=wonEok(now/1e4);
+  $('asNow').innerHTML=wonEok(now/1e4).replace(/(억|만원)/g,'<small class="unit">$1</small>');
   const prevRec= last && PRICES && last.date===PRICES.date ? recs.at(-2) : last;
   if(prevRec){const d=now-prevRec.total, c=$('asDay'); c.className='chip '+(d>=0?'good':'bad'); c.textContent=`${prevRec.date.slice(5).replace('-','/')} 대비 ${d>=0?'+':''}${won(d/1e4)} (${(d/prevRec.total*100).toFixed(2)}%)`}
   else {$('asDay').className='chip warn'; $('asDay').textContent='비교할 기록 없음'}
