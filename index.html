@@ -767,9 +767,9 @@ function won(m){ // 만원 단위
   if(m>=10000) return s+(m/10000).toFixed(m>=100000?1:2)+'억';
   return s+Math.round(m).toLocaleString('ko-KR')+'만';
 }
-function wonEok(m){ // 만원 단위 → '00억 0000만원'
+function wonEok(m){ // 만원 단위 → '12억 3,457만원' (만원 자리는 0을 채우지 않음)
   const s=m<0?'-':''; m=Math.round(Math.abs(m)); const e=Math.floor(m/10000), r=m%10000;
-  return s+(e? e.toLocaleString('ko-KR')+'억 '+String(r).padStart(4,'0')+'만원' : r.toLocaleString('ko-KR')+'만원');
+  return s+(e? e.toLocaleString('ko-KR')+'억'+(r?' '+r.toLocaleString('ko-KR')+'만원':'') : r.toLocaleString('ko-KR')+'만원');
 }
 function ageTxt(months){const y=Math.floor(months/12),mo=Math.round(months-y*12);return mo?`${y}세 ${mo}개월`:`${y}세`}
 function pct(x,d=1){return (x*100).toFixed(d)+'%'}
