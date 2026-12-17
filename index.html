@@ -766,6 +766,10 @@ function won(m){ // 만원 단위
   if(m>=10000) return s+(m/10000).toFixed(m>=100000?1:2)+'억';
   return s+Math.round(m).toLocaleString('ko-KR')+'만';
 }
+function wonEok(m){ // 만원 단위 → '00억 0000만원'
+  const s=m<0?'-':''; m=Math.round(Math.abs(m)); const e=Math.floor(m/10000), r=m%10000;
+  return s+(e? e.toLocaleString('ko-KR')+'억 '+String(r).padStart(4,'0')+'만원' : r.toLocaleString('ko-KR')+'만원');
+}
 function ageTxt(months){const y=Math.floor(months/12),mo=Math.round(months-y*12);return mo?`${y}세 ${mo}개월`:`${y}세`}
 function pct(x,d=1){return (x*100).toFixed(d)+'%'}
 const ym=s=>{const [y,m]=s.split('-').map(Number);return y*12+(m-1)};
@@ -2270,7 +2274,7 @@ function renderAsset(){
   const recs=(DAILY?.records||[]), last=recs.at(-1);
   const live={}; ports.forEach(([id,p])=>live[id]=acctValue(p));
   const tracked=ports.filter(([,p])=>p.track!==false), now=tracked.reduce((a,[id])=>a+live[id],0);
-  $('asNow').textContent=won(now/1e4);
+  $('asNow').textContent=wonEok(now/1e4);
   const prevRec= last && PRICES && last.date===PRICES.date ? recs.at(-2) : last;
   if(prevRec){const d=now-prevRec.total, c=$('asDay'); c.className='chip '+(d>=0?'good':'bad'); c.textContent=`${prevRec.date.slice(5).replace('-','/')} 대비 ${d>=0?'+':''}${won(d/1e4)} (${(d/prevRec.total*100).toFixed(2)}%)`}
   else {$('asDay').className='chip warn'; $('asDay').textContent='비교할 기록 없음'}
